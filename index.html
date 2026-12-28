@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Odak — Pomodoro Ders Çalışma</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Odak" />
+  <meta name="theme-color" content="#EF4444" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: rgba(30, 41, 59, 0.78);
+      --surface-solid: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.1);
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.18);
+      --short: #10b981;
+      --long: #3b82f6;
+    }
+
+    body.light {
+      --bg: #f2f2f7;
+      --surface: rgba(255, 255, 255, 0.85);
+      --surface-solid: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 12px) 16px calc(env(safe-area-inset-bottom, 12px) + 84px);
+      position: relative;
+    }
+
+    .dynamic-island {
+      margin: 8px auto 14px;
+      background: #000;
+      color: #fff;
+      border-radius: 999px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      min-width: 170px;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .header h1 {
+      font-size: 26px;
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+      margin-bottom: 18px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 6px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .segmented button.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+
+    .timer-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .ring-container {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    svg.ring {
+      width: 240px;
+      height: 240px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 12;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 12;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.5s linear, stroke 0.3s ease;
+    }
+
+    .time-text {
+      position: absolute;
+      text-align: center;
+    }
+
+    .time-display {
+      font-size: 54px;
+      font-weight: 700;
+      letter-spacing: -1.5px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .active-task-label {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      max-width: 180px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 18px;
+      width: 100%;
+    }
+
+    .btn-primary {
+      flex: 1;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 14px;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 14px 18px;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+
+    .break-tip {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      width: 100%;
+      display: none;
+    }
+
+    .sound-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .section {
+      display: none;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    .task-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .input, select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .task-item.selected {
+      border-color: var(--accent);
+    }
+
+    .task-item.done .task-title {
+      text-decoration: line-through;
+      opacity: 0.55;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #fff;
+      margin-right: 6px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat-lbl {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 110px;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .bar {
+      width: 100%;
+      max-width: 28px;
+      border-radius: 8px 8px 4px 4px;
+      background: var(--accent);
+      min-height: 6px;
+    }
+
+    .bar-day {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 8px 8px calc(env(safe-area-inset-bottom, 10px) + 6px);
+      z-index: 20;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+    }
+
+    .tab-btn span.ico {
+      font-size: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="dynamic-island">
+      <div class="dot" id="islandDot"></div>
+      <span id="islandText">Odak Hazır</span>
+    </div>
+
+    <div class="header">
+      <h1 id="pageTitle">Zamanlayıcı</h1>
+      <button class="icon-btn" id="themeToggle" title="Tema Değiştir">🌙</button>
+    </div>
+
+    <!-- ZAMANLAYICI -->
+    <div class="section active" id="sec-timer">
+      <div class="segmented">
+        <button class="active" data-mode="focus">Odak</button>
+        <button data-mode="short">Kısa Mola</button>
+        <button data-mode="long">Uzun Mola</button>
+      </div>
+
+      <div class="card timer-wrap">
+        <div class="ring-container">
+          <svg class="ring" viewBox="0 0 240 240">
+            <circle class="ring-bg" cx="120" cy="120" r="104"></circle>
+            <circle class="ring-progress" id="ringProgress" cx="120" cy="120" r="104"></circle>
+          </svg>
+          <div class="time-text">
+            <div class="time-display" id="timeDisplay">25:00</div>
+            <div class="active-task-label" id="activeTaskLabel">Görev seçilmedi</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn-primary" id="startBtn">Başlat</button>
+          <button class="btn-secondary" id="resetBtn">Sıfırla</button>
+        </div>
+
+        <div class="break-tip" id="breakTip"></div>
+      </div>
+
+      <div class="card">
+        <div style="font-size: 14px; font-weight: 700; margin-bottom: 4px;">Ortam Sesleri</div>
+        <div style="font-size: 12px; color: var(--muted);">Harici dosya gerekmez, tarayıcıda üretilir.</div>
+        <div class="sound-row">
+          <button class="chip active" data-sound="off">Kapalı</button>
+          <button class="chip" data-sound="white">Beyaz Gürültü</button>
+          <button class="chip" data-sound="brown">Derin Odak (Kahverengi)</button>
+          <button class="chip" data-sound="rain">Hafif Yağmur</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GÖREVLER -->
+    <div class="section" id="sec-tasks">
+      <div class="card">
+        <div class="task-form">
+          <input type="text" class="input" id="taskInput" placeholder="Ders veya konu adı (örn: Ceza Muhakemesi)" />
+          <div class="row">
+            <select id="taskCategory">
+              <option value="Genel|#64748b">Genel</option>
+              <option value="Hukuk|#ef4444">Hukuk</option>
+              <option value="Dil|#3b82f6">Dil / İngilizce</option>
+              <option value="Okuma|#10b981">Okuma</option>
+              <option value="Proje|#f59e0b">Proje / Kod</option>
+            </select>
+            <input type="number" class="input" id="taskTarget" value="2" min="1" max="12" style="width: 90px;" />
+          </div>
+          <button class="btn-primary" id="addTaskBtn">Görev Ekle</button>
+        </div>
+        <div id="taskList"></div>
+      </div>
+    </div>
+
+    <!-- İSTATİSTİKLER -->
+    <div class="section" id="sec-stats">
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="statTodayCount">0</div>
+          <div class="stat-lbl">Bugün Pomodoro</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statTodayMin">0 dk</div>
+          <div class="stat-lbl">Toplam Süre</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size: 14px; font-weight: 700;">Günlük Hedef</div>
+        <div style="font-size: 12px; color: var(--muted); margin-top: 4px;" id="goalText">0 / 4 Pomodoro</div>
+        <div style="height: 10px; background: var(--border); border-radius: 999px; margin-top: 10px; overflow: hidden;">
+          <div id="goalBar" style="height: 100%; width: 0%; background: var(--accent); transition: width 0.3s ease;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size: 14px; font-weight: 700;">Son 7 Gün</div>
+        <div class="bar-chart" id="weeklyChart"></div>
+      </div>
+    </div>
+
+    <!-- AYARLAR -->
+    <div class="section" id="sec-settings">
+      <div class="card">
+        <div class="setting-row">
+          <span>Odak Süresi (dk)</span>
+          <input type="number" id="setFocus" class="input" style="width: 80px;" min="1" max="90" value="25" />
+        </div>
+        <div class="setting-row">
+          <span>Kısa Mola (dk)</span>
+          <input type="number" id="setShort" class="input" style="width: 80px;" min="1" max="30" value="5" />
+        </div>
+        <div class="setting-row">
+          <span>Uzun Mola (dk)</span>
+          <input type="number" id="setLong" class="input" style="width: 80px;" min="1" max="60" value="15" />
+        </div>
+        <div class="setting-row">
+          <span>Günlük Hedef (Pomodoro)</span>
+          <input type="number" id="setGoal" class="input" style="width: 80px;" min="1" max="20" value="4" />
+        </div>
+        <div class="setting-row">
+          <span>Sıkı Odak (Sekme Uyarısı)</span>
+          <input type="checkbox" id="setStrict" style="width: 20px; height: 20px;" />
+        </div>
+        <button class="btn-primary" id="saveSettingsBtn" style="width: 100%; margin-top: 14px;">Ayarları Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="timer"><span class="ico">⏱️</span><span>Sayaç</span></button>
+    <button class="tab-btn" data-tab="tasks"><span class="ico">✅</span><span>Görevler</span></button>
+    <button class="tab-btn" data-tab="stats"><span class="ico">📊</span><span>Analiz</span></button>
+    <button class="tab-btn" data-tab="settings"><span class="ico">⚙️</span><span>Ayarlar</span></button>
+  </div>
+
+  <script>
+    const CIRCUMFERENCE = 2 * Math.PI * 104;
+    const ringProgress = document.getElementById('ringProgress');
+    ringProgress.style.strokeDasharray = CIRCUMFERENCE;
+
+    const BREAK_TIPS = [
+      "20-20-20 kuralı: 20 saniye uzağa bakıp gözlerini dinlendir.",
+      "Bir bardak su iç ve omuzlarını geriye doğru esnet.",
+      "Ayağa kalkıp 1 dakika odada yürü.",
+      "4 saniye nefes al, 4 saniye tut, 6 saniye yavaşça ver."
+    ];
+
+    let state = JSON.parse(localStorage.getItem('odak_state')) || {
+      settings: { focus: 25, short: 5, long: 15, goal: 4, strict: false, theme: 'dark' },
+      tasks: [],
+      selectedTaskId: null,
+      history: {}
+    };
+
+    let currentMode = 'focus';
+    let totalSeconds = state.settings.focus * 60;
+    let remainingSeconds = totalSeconds;
+    let timerInterval = null;
+    let isRunning = false;
+
+    if (state.settings.theme === 'light') document.body.classList.add('light');
+
+    function saveState() {
+      localStorage.setItem('odak_state', JSON.stringify(state));
+    }
+
+    function todayKey() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function getAccent() {
+      if (currentMode === 'short') return '#10b981';
+      if (currentMode === 'long') return '#3b82f6';
+      return '#ef4444';
+    }
+
+    function updateUI() {
+      document.getElementById('timeDisplay').textContent = formatTime(remainingSeconds);
+      const ratio = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
+      ringProgress.style.strokeDashoffset = CIRCUMFERENCE * (1 - ratio);
+
+      const accent = getAccent();
+      document.documentElement.style.setProperty('--accent', accent);
+
+      const activeTask = state.tasks.find(t => t.id === state.selectedTaskId);
+      document.getElementById('activeTaskLabel').textContent = activeTask ? activeTask.title : 'Görev seçilmedi';
+
+      const islandText = document.getElementById('islandText');
+      if (isRunning) {
+        islandText.textContent = `${currentMode === 'focus' ? 'Odak' : 'Mola'} • ${formatTime(remainingSeconds)}`;
+      } else {
+        islandText.textContent = 'Odak Hazır';
+      }
+
+      document.getElementById('startBtn').textContent = isRunning ? 'Duraklat' : 'Başlat';
+    }
+
+    function setMode(mode) {
+      stopTimer();
+      currentMode = mode;
+      document.querySelectorAll('.segmented button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      totalSeconds = state.settings[mode] * 60;
+      remainingSeconds = totalSeconds;
+
+      const tipEl = document.getElementById('breakTip');
+      if (mode !== 'focus') {
+        tipEl.style.display = 'block';
+        tipEl.textContent = BREAK_TIPS[Math.floor(Math.random() * BREAK_TIPS.length)];
+      } else {
+        tipEl.style.display = 'none';
+      }
+      updateUI();
+    }
+
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.9);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.9);
+      } catch (e) {}
+    }
+
+    function startTimer() {
+      if (isRunning) {
+        stopTimer();
+        return;
+      }
+      isRunning = true;
+      timerInterval = setInterval(() => {
+        remainingSeconds--;
+        if (remainingSeconds <= 0) {
+          stopTimer();
+          playChime();
+          if (currentMode === 'focus') {
+            const key = todayKey();
+            if (!state.history[key]) state.history[key] = { count: 0, mins: 0 };
+            state.history[key].count += 1;
+            state.history[key].mins += Number(state.settings.focus);
+            const activeTask = state.tasks.find(t => t.id === state.selectedTaskId);
+            if (activeTask) activeTask.doneCount += 1;
+            saveState();
+            renderTasks();
+            renderStats();
+            setMode('short');
+          } else {
+            setMode('focus');
+          }
+          return;
+        }
+        updateUI();
+      }, 1000);
+      updateUI();
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      isRunning = false;
+      updateUI();
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startTimer);
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      stopTimer();
+      remainingSeconds = totalSeconds;
+      updateUI();
+    });
+
+    document.querySelectorAll('.segmented button').forEach(btn => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      document.body.classList.toggle('light');
+      state.settings.theme = document.body.classList.contains('light') ? 'light' : 'dark';
+      saveState();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && isRunning && currentMode === 'focus' && state.settings.strict) {
+        stopTimer();
+        alert('Sıkı Odak Modu: Uygulamadan çıktığın için zamanlayıcı duraklatıldı.');
+      }
+    });
+
+    // Ortam Sesleri (Web Audio API)
+    let audioCtx = null;
+    let noiseSource = null;
+
+    function stopNoise() {
+      if (noiseSource) {
+        try { noiseSource.stop(); } catch (e) {}
+        noiseSource = null;
+      }
+    }
+
+    function playNoise(type) {
+      stopNoise();
+      if (type === 'off') return;
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const bufferSize = audioCtx.sampleRate * 2;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        if (type === 'white') {
+          data[i] = white * 0.08;
+        } else if (type === 'brown') {
+          data[i] = (lastOut + 0.02 * white) / 1.02;
+          lastOut = data[i];
+          data[i] *= 0.28;
+        } else {
+          data[i] = (lastOut + 0.08 * white) / 1.08;
+          lastOut = data[i];
+          data[i] *= 0.16;
+        }
+      }
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.connect(audioCtx.destination);
+      source.start();
+      noiseSource = source;
+    }
+
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        playNoise(chip.dataset.sound);
+      });
+    });
+
+    // Görevler
+    function renderTasks() {
+      const list = document.getElementById('taskList');
+      list.innerHTML = '';
+      if (state.tasks.length === 0) {
+        list.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:13px;padding:14px;">Henüz görev yok. Yukarıdan ekleyebilirsin.</div>';
+        return;
+      }
+      state.tasks.forEach(task => {
+        const div = document.createElement('div');
+        div.className = `task-item ${task.id === state.selectedTaskId ? 'selected' : ''} ${task.completed ? 'done' : ''}`;
+        div.innerHTML = `
+          <div>
+            <div><span class="badge" style="background:${task.color}">${task.category}</span><span class="task-title" style="font-size:14px;font-weight:600;">${task.title}</span></div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${task.doneCount} / ${task.target} Pomodoro</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" data-act="toggle">✓</button>
+            <button class="icon-btn" data-act="del">🗑</button>
+          </div>
+        `;
+        div.addEventListener('click', (e) => {
+          const act = e.target.dataset.act;
+          if (act === 'toggle') {
+            task.completed = !task.completed;
+          } else if (act === 'del') {
+            state.tasks = state.tasks.filter(t => t.id !== task.id);
+            if (state.selectedTaskId === task.id) state.selectedTaskId = null;
+          } else {
+            state.selectedTaskId = task.id;
+          }
+          saveState();
+          renderTasks();
+          updateUI();
+        });
+        list.appendChild(div);
+      });
+    }
+
+    document.getElementById('addTaskBtn').addEventListener('click', () => {
+      const title = document.getElementById('taskInput').value.trim();
+      if (!title) return;
+      const [category, color] = document.getElementById('taskCategory').value.split('|');
+      const target = Math.max(1, Number(document.getElementById('taskTarget').value) || 1);
+      const newTask = { id: Date.now().toString(), title, category, color, target, doneCount: 0, completed: false };
+      state.tasks.unshift(newTask);
+      if (!state.selectedTaskId) state.selectedTaskId = newTask.id;
+      document.getElementById('taskInput').value = '';
+      saveState();
+      renderTasks();
+      updateUI();
+    });
+
+    // İstatistikler
+    function renderStats() {
+      const key = todayKey();
+      const todayData = state.history[key] || { count: 0, mins: 0 };
+      document.getElementById('statTodayCount').textContent = todayData.count;
+      document.getElementById('statTodayMin').textContent = `${todayData.mins} dk`;
+
+      const goal = state.settings.goal || 4;
+      const pct = Math.min(100, Math.round((todayData.count / goal) * 100));
+      document.getElementById('goalText').textContent = `${todayData.count} / ${goal} Pomodoro (%${pct})`;
+      document.getElementById('goalBar').style.width = `${pct}%`;
+
+      const chart = document.getElementById('weeklyChart');
+      chart.innerHTML = '';
+      const days = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+      let maxVal = 1;
+      const entries = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const k = d.toISOString().slice(0, 10);
+        const val = (state.history[k] && state.history[k].count) || 0;
+        if (val > maxVal) maxVal = val;
+        entries.push({ day: days[d.getDay()], val });
+      }
+      entries.forEach(item => {
+        const h = Math.round((item.val / maxVal) * 80);
+        const col = document.createElement('div');
+        col.className = 'bar-col';
+        col.innerHTML = `<div class="bar" style="height:${Math.max(6, h)}px" title="${item.val} Pomodoro"></div><div class="bar-day">${item.day}</div>`;
+        chart.appendChild(col);
+      });
+    }
+
+    // Ayarlar
+    function loadSettingsInputs() {
+      document.getElementById('setFocus').value = state.settings.focus;
+      document.getElementById('setShort').value = state.settings.short;
+      document.getElementById('setLong').value = state.settings.long;
+      document.getElementById('setGoal').value = state.settings.goal;
+      document.getElementById('setStrict').checked = !!state.settings.strict;
+    }
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      state.settings.focus = Math.max(1, Number(document.getElementById('setFocus').value) || 25);
+      state.settings.short = Math.max(1, Number(document.getElementById('setShort').value) || 5);
+      state.settings.long = Math.max(1, Number(document.getElementById('setLong').value) || 15);
+      state.settings.goal = Math.max(1, Number(document.getElementById('setGoal').value) || 4);
+      state.settings.strict = document.getElementById('setStrict').checked;
+      saveState();
+      setMode(currentMode);
+      renderStats();
+      alert('Ayarlar kaydedildi.');
+    });
+
+    // Sekme Geçişleri
+    const titles = { timer: 'Zamanlayıcı', tasks: 'Görevler', stats: 'Analiz', settings: 'Ayarlar' };
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === `sec-${tab}`));
+        document.getElementById('pageTitle').textContent = titles[tab];
+        if (tab === 'stats') renderStats();
+      });
+    });
+
+    // Başlatma
+    loadSettingsInputs();
+    renderTasks();
+    renderStats();
+    updateUI();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
